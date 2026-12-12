@@ -18,12 +18,13 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Generate Activity Graph
-        uses: maurodesouza/github-readme-activity-graph-action@v1
-        with:
-          username: Sabinaya-Sapkota
-          options: theme=react-dark&hide_border=true&area=true&custom_title=Contribution%20Activity
-          output_path: profile/activity.svg
-          token: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p profile
+          curl -fsSL --retry 3 \
+            "https://github-readme-activity-graph.vercel.app/graph?username=Sabinaya-Sapkota&theme=react-dark&hide_border=true&area=true&custom_title=Contribution%20Activity" \
+            -o profile/activity.svg
+          test -s profile/activity.svg
+          grep -q "<svg" profile/activity.svg
 
       - name: Commit generated graph
         run: |
