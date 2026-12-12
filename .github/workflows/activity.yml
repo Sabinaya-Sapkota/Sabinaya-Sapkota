@@ -12,19 +12,51 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Generate Activity Graph
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Clone activity graph generator
+        run: git clone --depth 1 https://github.com/Ashutosh00710/github-readme-activity-graph.git "$RUNNER_TEMP/graph"
+
+      - name: Build generator
+        working-directory: ${{ runner.temp }}/graph
         run: |
+          npm ci
+          npm run build
+
+      - name: Generate Activity Graph
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PORT: 5100
+        run: |
+          cd "$RUNNER_TEMP/graph"
+          node dist/main.js &
+          SERVER_PID=$!
+
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null "http://localhost:5100/" && break
+            sleep 1
+          done
+
+          cd "$GITHUB_WORKSPACE"
           mkdir -p profile
           curl -fsSL --retry 3 \
-            "https://github-readme-activity-graph.vercel.app/graph?username=Sabinaya-Sapkota&theme=react-dark&hide_border=true&area=true&custom_title=Contribution%20Activity" \
-            -o profile/activity.svg
-          test -s profile/activity.svg
-          grep -q "<svg" profile/activity.svg
+            "http://localhost:5100/graph?username=Sabinaya-Sapkota&theme=react-dark&hide_border=true&area=true&custom_title=Contribution%20Activity" \
+            -o profile/activity.svg.tmp
+
+          kill $SERVER_PID || true
+
+          test -s profile/activity.svg.tmp
+          grep -q "<svg" profile/activity.svg.tmp
+          mv profile/activity.svg.tmp profile/activity.svg
 
       - name: Commit generated graph
         run: |
